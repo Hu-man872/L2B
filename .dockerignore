@@ -4,5 +4,4 @@ node_modules/
 *.log
 *.md
 prisma/migrations/
-.dockerignore
-Dockerfile
+
