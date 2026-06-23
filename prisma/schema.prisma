@@ -1,0 +1,432 @@
+// ────────────────────────────────────────────────────────────
+// Love2Bag Operations System — PostgreSQL Schema
+// ────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ───────────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  OPERATIONS
+  FINANCE
+  VIEWER
+}
+
+enum CustomerType {
+  B2B
+  B2C
+}
+
+enum PoStage {
+  WIP
+  JW
+}
+
+enum PoStatus {
+  VENDOR_PENDING
+  CONFIRMED
+  IN_PRODUCTION
+  RECEIVED
+  CANCELLED
+  COVERED_BY_BUFFER
+}
+
+// ── Users & Auth ────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String
+  passwordHash  String    @map("password_hash")
+  role          UserRole  @default(VIEWER)
+  createdBy     String?   @map("created_by")
+  failedLogins  Int       @default(0) @map("failed_logins")
+  lockedUntil   DateTime? @map("locked_until")
+  refreshToken  String?   @map("refresh_token")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  creator       User?     @relation("UserCreator", fields: [createdBy], references: [id])
+  createdUsers  User[]    @relation("UserCreator")
+
+  @@map("users")
+}
+
+// ── Customers ───────────────────────────────────────────────
+
+model Customer {
+  id        String       @id
+  number    String       @default("")
+  type      CustomerType @default(B2C)
+  name      String
+  phone     String       @default("")
+  email     String       @default("")
+  gst       String       @default("")
+  address   String       @default("")
+  city      String       @default("")
+  pincode   String       @default("")
+  state     String       @default("")
+  status    String       @default("Active")
+  source    String       @default("")
+  removedAt DateTime?    @map("removed_at")
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  salesOrders SalesOrder[]
+
+  @@map("customers")
+}
+
+// ── SKUs ────────────────────────────────────────────────────
+
+model Sku {
+  id         String  @id
+  designName String  @map("design_name")
+  shape      String  @default("Bag")
+  color      String  @default("")
+  mrp        Int     @default(0)
+  salePrice  Int     @default(0) @map("sale_price")
+  gstRate    Int     @default(12) @map("gst_rate")
+  stock      Int     @default(0)
+  source     String  @default("")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  salesOrders    SalesOrder[]
+  purchaseOrders PurchaseOrder[]
+  barcodes       Barcode[]
+  vendorRates    VendorSkuRate[]
+
+  @@map("skus")
+}
+
+// ── Vendors ─────────────────────────────────────────────────
+
+model Vendor {
+  id           String   @id
+  name         String
+  phone        String   @default("")
+  leadTimeDays Int      @default(0) @map("lead_time_days")
+  gst          String   @default("")
+  pan          String   @default("")
+  tdsRate      Float    @default(0) @map("tds_rate")
+  stageTypes   PoStage[] @map("stage_types")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  purchaseOrders PurchaseOrder[]
+  receipts       Receipt[]
+  barcodes       Barcode[]
+  skuRates       VendorSkuRate[]
+  whatsappMessages WhatsappMessage[]
+
+  @@map("vendors")
+}
+
+model VendorSkuRate {
+  id       String @id @default(uuid())
+  vendorId String @map("vendor_id")
+  skuId    String @map("sku_id")
+  rate     Int    @default(0)
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  sku    Sku    @relation(fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, skuId])
+  @@map("vendor_sku_rates")
+}
+
+// ── Sales Orders ────────────────────────────────────────────
+
+model SalesOrder {
+  id                    String   @id
+  orderDate             String   @map("order_date")
+  expectedDeliveryDate  String   @map("expected_delivery_date")
+  customerId            String   @map("customer_id")
+  customerName          String   @default("") @map("customer_name")
+  customerPhone         String   @default("") @map("customer_phone")
+  customerEmail         String   @default("") @map("customer_email")
+  customerGst           String   @default("") @map("customer_gst")
+  customerAddress       String   @default("") @map("customer_address")
+  customerCity          String   @default("") @map("customer_city")
+  customerPincode       String   @default("") @map("customer_pincode")
+  customerState         String   @default("") @map("customer_state")
+  source                String   @default("")
+  deliveryMode          String   @default("") @map("delivery_mode")
+  skuId                 String   @map("sku_id")
+  quantity              Int      @default(1)
+  salePrice             Int      @default(0) @map("sale_price")
+  discount              Int      @default(0)
+  advanceMode           String   @default("") @map("advance_mode")
+  advanceAmount         Int      @default(0) @map("advance_amount")
+  specialInstructions   String   @default("") @map("special_instructions")
+  clientNote            String   @default("") @map("client_note")
+  monogram              String   @default("")
+  firstCall             String   @default("Pending") @map("first_call")
+  secondCall            String   @default("Pending") @map("second_call")
+  qualityCheck          String   @default("Pending") @map("quality_check")
+  dispatchApproval      String   @default("Pending") @map("dispatch_approval")
+  deliveryStatus        String   @default("Not Dispatched") @map("delivery_status")
+  status                String   @default("Vendor Selection Pending")
+  trackingNo            String?  @map("tracking_no")
+  actualDeliveryDate    String?  @map("actual_delivery_date")
+  // Client-import extra fields
+  clientPoNo            String?  @map("client_po_no")
+  clientOrderRef        String?  @map("client_order_ref")
+  clientCustomerName    String?  @map("client_customer_name")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  customer       Customer   @relation(fields: [customerId], references: [id])
+  sku            Sku        @relation(fields: [skuId], references: [id])
+  purchaseOrders PurchaseOrder[]
+  invoices       Invoice[]
+  barcodes       Barcode[]
+  cancellationRequests CancellationRequest[]
+  bufferTransfersAsTarget BufferTransfer[] @relation("BufferTarget")
+  bufferTransfersAsSource BufferTransfer[] @relation("BufferSource")
+
+  // Reopen tracking stored as JSON since it's a variable-length array
+  reopenTags     Json?      @map("reopen_tags")
+
+  @@map("sales_orders")
+}
+
+// ── Purchase Orders ─────────────────────────────────────────
+
+model PurchaseOrder {
+  id                     String    @id
+  stage                  PoStage   @default(WIP)
+  soId                   String    @map("so_id")
+  skuId                  String    @map("sku_id")
+  quantity               Int       @default(1)
+  vendorId               String?   @map("vendor_id")
+  poDate                 String    @map("po_date")
+  expectedReadyDate      String    @default("") @map("expected_ready_date")
+  status                 String    @default("Vendor Pending")
+  autoCreated            Boolean   @default(false) @map("auto_created")
+  whatsappMessageId      String    @default("") @map("whatsapp_message_id")
+  confirmedAt            String?   @map("confirmed_at")
+  cancelledAt            String?   @map("cancelled_at")
+  cancelledStage         String?   @map("cancelled_stage")
+  cancelledFromStatus    String?   @map("cancelled_from_status")
+  receivedAt             String?   @map("received_at")
+  qualityCheck           String?   @map("quality_check")
+  // Replacement/reopen tracking
+  sourceCancelledPoId    String?   @map("source_cancelled_po_id")
+  reopenedFromCancelledPo String?  @map("reopened_from_cancelled_po")
+  reopenedReplacementPoId String?  @map("reopened_replacement_po_id")
+  // WIP→JW linkage
+  sourceWipPoId          String?   @map("source_wip_po_id")
+  // Buffer tracking
+  bufferedFromSoId       String?   @map("buffered_from_so_id")
+  splitFromPoId          String?   @map("split_from_po_id")
+  bufferTransferId       String?   @map("buffer_transfer_id")
+  bufferReplacementFor   String?   @map("buffer_replacement_for")
+  replacesPoId           String?   @map("replaces_po_id")
+  bufferCoveredAt        String?   @map("buffer_covered_at")
+  // Client import extras
+  clientPoNo             String?   @map("client_po_no")
+  clientOrderRef         String?   @map("client_order_ref")
+  clientCustomerName     String?   @map("client_customer_name")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  salesOrder SalesOrder @relation(fields: [soId], references: [id])
+  sku        Sku        @relation(fields: [skuId], references: [id])
+  vendor     Vendor?    @relation(fields: [vendorId], references: [id])
+  receipts   Receipt[]
+  barcodes   Barcode[]
+
+  @@map("purchase_orders")
+}
+
+// ── Receipts ────────────────────────────────────────────────
+
+model Receipt {
+  id           String  @id
+  stage        PoStage
+  poId         String  @map("po_id")
+  soId         String  @map("so_id")
+  vendorId     String  @map("vendor_id")
+  skuId        String  @map("sku_id")
+  quantity     Int     @default(1)
+  date         String
+  qualityCheck String  @default("Passed") @map("quality_check")
+  barcodeStart Int?    @map("barcode_start")
+  barcodeEnd   Int?    @map("barcode_end")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  vendor        Vendor        @relation(fields: [vendorId], references: [id])
+  barcodes      Barcode[]
+
+  @@map("receipts")
+}
+
+// ── Barcodes ────────────────────────────────────────────────
+
+model Barcode {
+  id        String   @id
+  code      String   @unique
+  receiptId String   @map("receipt_id")
+  poId      String   @map("po_id")
+  soId      String   @map("so_id")
+  skuId     String   @map("sku_id")
+  vendorId  String   @map("vendor_id")
+  createdAt String   @map("created_at_str")
+  dbCreatedAt DateTime @default(now()) @map("created_at")
+
+  receipt       Receipt       @relation(fields: [receiptId], references: [id])
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  salesOrder    SalesOrder    @relation(fields: [soId], references: [id])
+  sku           Sku           @relation(fields: [skuId], references: [id])
+  vendor        Vendor        @relation(fields: [vendorId], references: [id])
+  posInvoices   PosInvoice[]
+
+  @@map("barcodes")
+}
+
+// ── Invoices ────────────────────────────────────────────────
+
+model Invoice {
+  id         String  @id
+  soId       String  @map("so_id")
+  date       String
+  customerId String  @default("") @map("customer_id")
+  subtotal   Int     @default(0)
+  gst        Int     @default(0)
+  total      Int     @default(0)
+  advance    Int     @default(0)
+  balance    Int     @default(0)
+  status     String  @default("Balance Due")
+  deliveryPerson String @default("Dispatch Team") @map("delivery_person")
+  trackingNo String  @default("") @map("tracking_no")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  salesOrder SalesOrder @relation(fields: [soId], references: [id])
+
+  @@map("invoices")
+}
+
+// ── POS Invoices ────────────────────────────────────────────
+
+model PosInvoice {
+  id           String  @id
+  date         String
+  barcodeId    String  @map("barcode_id")
+  barcodeCode  String  @map("barcode_code")
+  soId         String  @map("so_id")
+  skuId        String  @map("sku_id")
+  customerName String  @default("Walk-in Customer") @map("customer_name")
+  paymentMode  String  @default("UPI") @map("payment_mode")
+  amount       Int     @default(0)
+  status       String  @default("Paid")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  barcode Barcode @relation(fields: [barcodeId], references: [id])
+
+  @@map("pos_invoices")
+}
+
+// ── Payments ────────────────────────────────────────────────
+
+model Payment {
+  id              String  @id
+  date            String
+  type            String  @default("Vendor Payment")
+  ref             String  @default("")
+  party           String  @default("")
+  mode            String  @default("Bank Transfer")
+  transactionId   String  @default("") @map("transaction_id")
+  amount          Int     @default(0)
+  financeStatus   String  @default("Verified") @map("finance_status")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("payments")
+}
+
+// ── Cancellation Requests ───────────────────────────────────
+
+model CancellationRequest {
+  id         String   @id
+  soId       String   @map("so_id")
+  date       String
+  type       String   @default("Request For Cancellation")
+  decision   String   @default("Cancelled")
+  reason     String   @default("")
+  remark     String   @default("")
+  status     String   @default("Approval Pending")
+  approver   String   @default("Ayushi")
+  approvedBy String?  @map("approved_by")
+  approvedAt String?  @map("approved_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  salesOrder SalesOrder @relation(fields: [soId], references: [id])
+
+  @@map("cancellation_requests")
+}
+
+// ── Ledger ──────────────────────────────────────────────────
+
+model LedgerEntry {
+  id       String  @id
+  date     String
+  type     String
+  ref      String  @default("")
+  party    String  @default("")
+  amount   Int     @default(0)
+  status   String  @default("Open")
+  paidAt   String? @map("paid_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("ledger_entries")
+}
+
+// ── WhatsApp Outbox ─────────────────────────────────────────
+
+model WhatsappMessage {
+  id           String  @id
+  vendorId     String  @map("vendor_id")
+  vendorName   String  @default("") @map("vendor_name")
+  targetPhone  String  @default("") @map("target_phone")
+  whatsappUrl  String  @default("") @map("whatsapp_url")
+  triggerPoId  String  @default("") @map("trigger_po_id")
+  sentAt       String  @map("sent_at")
+  totalQty     Int     @default(0) @map("total_qty")
+  poCount      Int     @default(0) @map("po_count")
+  body         String  @default("")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+
+  @@map("whatsapp_messages")
+}
+
+// ── Buffer Transfers ────────────────────────────────────────
+
+model BufferTransfer {
+  id              String  @id
+  date            String
+  targetSoId      String  @map("target_so_id")
+  sourceSoId      String  @map("source_so_id")
+  sourcePoId      String  @map("source_po_id")
+  targetPoId      String  @map("target_po_id")
+  replacementPoId String  @map("replacement_po_id")
+  skuId           String  @map("sku_id")
+  quantity        Int     @default(0)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  targetSo  SalesOrder @relation("BufferTarget", fields: [targetSoId], references: [id])
+  sourceSo  SalesOrder @relation("BufferSource", fields: [sourceSoId], references: [id])
+
+  @@map("buffer_transfers")
+}
