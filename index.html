@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Love2Bag Operations System - SO to production to invoice workflow platform" />
+    <title>Love2Bag Operations System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="./styles.css?v=20260616-client-sheet" />
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="side-nav" aria-label="Operations modules">
+        <div class="brand-block">
+          <div class="brand-wordmark">Love2Bag</div>
+          <span class="brand-sub">Operations System</span>
+        </div>
+        <nav id="moduleNav"></nav>
+        <div class="nav-footer">
+          <button id="resetDemo" class="ghost-button full-button" type="button">
+            <i data-lucide="rotate-ccw"></i>
+            <span>Reset data</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="content-shell">
+        <header class="topbar">
+          <div class="topbar-title">
+            <span id="moduleKicker" class="eyebrow">Command Center</span>
+            <h2 id="moduleTitle">Today&apos;s operating queue</h2>
+          </div>
+          <div class="top-actions">
+            <label class="date-control">
+              <span>Run date</span>
+              <input id="runDate" type="date" />
+            </label>
+            <button id="themeToggle" class="theme-toggle" type="button" title="Toggle light / dark mode" aria-label="Toggle theme">
+              <i data-lucide="sun"></i>
+            </button>
+            <button class="primary-button" data-action="open-so-form" type="button">
+              <i data-lucide="file-plus-2"></i>
+              <span>New SO</span>
+            </button>
+            <div class="dropdown-wrap">
+              <button class="ghost-button dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                <i data-lucide="download"></i>
+                <span>Download</span>
+                <i data-lucide="chevron-down"></i>
+              </button>
+              <div class="dropdown-menu" id="topDownloadMenu" role="menu">
+                <button class="dropdown-item" data-action="download-so-sheet" type="button">
+                  <i data-lucide="sheet"></i>
+                  SO Sheet (.csv)
+                </button>
+                <div class="dropdown-divider"></div>
+                <button class="dropdown-item" data-action="download-po-sheet" data-filter="wip" type="button">
+                  <i data-lucide="file-spreadsheet"></i>
+                  WIP POs (.csv)
+                </button>
+                <button class="dropdown-item" data-action="download-po-sheet" data-filter="jw" type="button">
+                  <i data-lucide="file-spreadsheet"></i>
+                  JW POs (.csv)
+                </button>
+                <div class="dropdown-divider"></div>
+                <button class="dropdown-item" data-action="download-po-sheet" data-filter="all" type="button">
+                  <i data-lucide="layers"></i>
+                  All POs - combined (.csv)
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="view-root">
+          <section id="summaryStats" class="summary-grid" aria-label="Summary"></section>
+          <section id="viewRoot"></section>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="confirmDialog" class="confirm-dialog">
+      <div class="confirm-shell">
+        <div class="confirm-icon">
+          <i data-lucide="alert-triangle"></i>
+        </div>
+        <h3 id="confirmTitle" class="confirm-title">Confirm Action</h3>
+        <p id="confirmMessage" class="confirm-message">Are you sure?</p>
+        <div class="confirm-actions">
+          <button id="confirmCancel" class="ghost-button" type="button">
+            <i data-lucide="x"></i>
+            <span>Cancel</span>
+          </button>
+          <button id="confirmOk" class="danger-button" type="button">
+            <i data-lucide="check"></i>
+            <span>Confirm</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="proofDialog" class="proof-dialog">
+      <div class="proof-shell">
+        <div class="proof-toolbar">
+          <div>
+            <p class="eyebrow">Document Preview</p>
+            <h2 id="proofTitle">Proof</h2>
+          </div>
+          <div class="button-row">
+            <button id="printProof" class="primary-button" type="button">
+              <i data-lucide="printer"></i>
+              <span>Print / Save PDF</span>
+            </button>
+            <form method="dialog">
+              <button class="ghost-button" value="cancel" type="submit">
+                <i data-lucide="x"></i>
+                <span>Close</span>
+              </button>
+            </form>
+          </div>
+        </div>
+        <iframe id="proofFrame" title="Document proof preview"></iframe>
+      </div>
+    </dialog>
+
+    <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+    <aside id="workDrawer" class="drawer work-drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+      <div class="drawer-header">
+        <div>
+          <p class="eyebrow">Workflow</p>
+          <h2 id="drawerTitle">Action</h2>
+        </div>
+        <button id="closeDrawer" class="drawer-close ghost-button icon-button" type="button" aria-label="Close drawer">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+
+    <script src="./client-seed.js?v=20260616-client-sheet"></script>
+    <script src="./app.js?v=20260616-client-sheet"></script>
+  </body>
+</html>
